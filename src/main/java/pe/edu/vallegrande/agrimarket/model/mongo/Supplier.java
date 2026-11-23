@@ -1,5 +1,6 @@
 package pe.edu.vallegrande.agrimarket.model.mongo;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -9,6 +10,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 import pe.edu.vallegrande.agrimarket.validation.ValidationLimits;
 
 import java.time.LocalDateTime;
@@ -45,7 +47,9 @@ public class Supplier {
     @Size(max = 255, message = "address no puede superar 255 caracteres")
     private String address;
 
-    private GeographicDivision ubigeo;
+    @Field("ubigeo")
+    @JsonProperty("ubigeo")
+    private GeographicDivision geographicDivision;
 
     @Size(max = ValidationLimits.MAX_NAME_LENGTH,
             message = "contactPerson no puede superar " + ValidationLimits.MAX_NAME_LENGTH + " caracteres")

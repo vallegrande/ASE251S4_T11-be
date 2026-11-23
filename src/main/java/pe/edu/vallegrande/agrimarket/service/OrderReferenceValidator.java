@@ -4,7 +4,9 @@ import pe.edu.vallegrande.agrimarket.exception.ResourceNotFoundException;
 import pe.edu.vallegrande.agrimarket.repository.mongo.ProductRepository;
 import pe.edu.vallegrande.agrimarket.repository.sql.StoreRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 
 import java.util.Collection;
@@ -36,7 +38,7 @@ public class OrderReferenceValidator {
 
     public Mono<Void> validateProductsExist(Collection<String> productIds, String emptyItemsMessage) {
         if (productIds == null || productIds.isEmpty()) {
-            return Mono.error(new ResourceNotFoundException(emptyItemsMessage));
+            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, emptyItemsMessage));
         }
         List<Long> distinctIds;
         try {
@@ -44,9 +46,9 @@ public class OrderReferenceValidator {
                     .map(Long::valueOf)
                     .distinct()
                     .collect(Collectors.toList());
-        } catch (NumberFormatException exception) {
-            return Mono.error(new ResourceNotFoundException(
-                    "Existe un productId con formato inválido en los items"));
+        } catch (NumberFormatException | NullPointerException exception) {
+            return Mono.error(new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Los productId de los items deben ser números enteros válidos"));
         }
         return productRepository.findAllById(distinctIds).collectList()
                 .flatMap(found -> {

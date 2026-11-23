@@ -81,7 +81,6 @@ public final class ValueParser {
             try {
                 return LocalDate.parse(trimmed, format);
             } catch (DateTimeParseException ignored) {
-                // se prueba con el siguiente formato
             }
         }
         throw new IllegalArgumentException("Fecha invalida (use yyyy-MM-dd): " + value);

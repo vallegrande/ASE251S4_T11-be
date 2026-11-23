@@ -275,8 +275,9 @@ public class OrderServiceImpl implements OrderService {
         Long id;
         try {
             id = Long.valueOf(customerId);
-        } catch (NumberFormatException ex) {
-            return Mono.error(new ResourceNotFoundException("Customer con id inválido: " + customerId));
+        } catch (NumberFormatException | NullPointerException ex) {
+            return Mono.error(new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "customerId debe ser un número entero válido"));
         }
         return customerRepository.existsById(id)
                 .filter(Boolean::booleanValue)

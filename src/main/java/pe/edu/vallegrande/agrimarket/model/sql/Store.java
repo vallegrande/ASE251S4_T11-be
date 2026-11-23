@@ -1,5 +1,6 @@
 package pe.edu.vallegrande.agrimarket.model.sql;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -30,8 +31,9 @@ public class Store {
     @Column("phone")
     private String phone;
 
-    @Column("ubigeo_id")
-    private Integer ubigeoId;
+    @Column("geographic_division_id")
+    @JsonProperty("ubigeoId")
+    private Integer geographicDivisionId;
 
     @Column("is_active")
     private Boolean isActive;

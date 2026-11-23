@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import pe.edu.vallegrande.agrimarket.security.PasswordPolicy;
 import pe.edu.vallegrande.agrimarket.validation.ValidationLimits;
@@ -47,7 +48,8 @@ public class CustomerRegistrationRequest {
 
     @NotNull
     @Positive
-    private Long ubigeoId;
+    @JsonProperty("ubigeoId")
+    private Long geographicDivisionId;
 
     @NotBlank
     @Size(min = PasswordPolicy.MIN_PASSWORD_LENGTH, max = PasswordPolicy.MAX_BCRYPT_PASSWORD_BYTES)

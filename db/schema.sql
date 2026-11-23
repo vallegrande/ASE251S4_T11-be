@@ -9,15 +9,15 @@ GO
 
 -- Script para una base Agrimarket nueva o vacía.
 -- ----------------------------------------------------------------
--- 1. Tiendas. ubigeo_id referencia el catálogo MongoDB y por ello
---    no puede tener una FK SQL Server.
+-- 1. Stores. geographic_division_id references the MongoDB catalog, so SQL Server
+--    cannot enforce it as a foreign key.
 -- ----------------------------------------------------------------
 CREATE TABLE dbo.store (
     store_id       INT IDENTITY(1,1) PRIMARY KEY,
     store_name     NVARCHAR(150) NOT NULL,
     address        NVARCHAR(255),
     phone          NVARCHAR(50),
-    ubigeo_id      INT,
+    geographic_division_id INT,
     is_active      BIT NOT NULL DEFAULT 1,
     created_at     DATETIME2 DEFAULT GETDATE(),
     updated_at     DATETIME2 DEFAULT GETDATE()

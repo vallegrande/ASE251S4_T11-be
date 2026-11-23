@@ -17,7 +17,7 @@ public class CustomerExportMapper {
     }
 
     public String[] toRow(Customer customer) {
-        GeographicDivision division = customer.getUbigeo();
+        GeographicDivision division = customer.getGeographicDivision();
         return new String[] {
                 text(customer.getId()),
                 text(customer.getDocType()),

@@ -39,20 +39,20 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     @Override
     public Flux<PurchaseOrderWithDetailsDTO> findAllWithDetails() {
         return purchaseOrderRepository.findAll()
-                .flatMap(po -> Mono.just(po)
-                        .zipWith(purchaseOrderDetailRepository.findByPurchaseOrderId(po.getPurchaseOrderId()).collectList())
-                        .map(tuple -> buildDTO(tuple.getT1(), tuple.getT2()))
-                );
+                .flatMap(this::findWithDetails);
     }
 
     @Override
     public Mono<PurchaseOrderWithDetailsDTO> findByIdWithDetails(Integer id) {
         return purchaseOrderRepository.findById(id)
                 .switchIfEmpty(Mono.error(new ResourceNotFoundException("PurchaseOrder no encontrado con id: " + id)))
-                .flatMap(po -> Mono.just(po)
-                        .zipWith(purchaseOrderDetailRepository.findByPurchaseOrderId(po.getPurchaseOrderId()).collectList())
-                        .map(tuple -> buildDTO(tuple.getT1(), tuple.getT2()))
-                );
+                .flatMap(this::findWithDetails);
+    }
+
+    private Mono<PurchaseOrderWithDetailsDTO> findWithDetails(PurchaseOrder purchaseOrder) {
+        return purchaseOrderDetailRepository.findByPurchaseOrderId(purchaseOrder.getPurchaseOrderId())
+                .collectList()
+                .map(details -> buildDTO(purchaseOrder, details));
     }
 
     @Override
@@ -239,8 +239,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         Long id;
         try {
             id = Long.valueOf(supplierId);
-        } catch (NumberFormatException ex) {
-            return Mono.error(new ResourceNotFoundException("Supplier con id inválido: " + supplierId));
+        } catch (NumberFormatException | NullPointerException ex) {
+            return Mono.error(new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "supplierId debe ser un número entero válido"));
         }
         return supplierRepository.existsById(id)
                 .filter(Boolean::booleanValue)

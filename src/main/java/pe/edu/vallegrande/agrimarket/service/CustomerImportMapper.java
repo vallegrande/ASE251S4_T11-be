@@ -37,7 +37,7 @@ public class CustomerImportMapper {
                 .email(ValueParser.required(row, "email", "email", "correo"))
                 .phone(ValueParser.value(row, "phone", "telefono"))
                 .address(ValueParser.value(row, "address", "direccion"))
-                .ubigeo(mapGeographicDivision(row))
+                .geographicDivision(mapGeographicDivision(row))
                 .password(password(row))
                 .totalVisits(ValueParser.parseInteger(
                         ValueParser.value(row, "totalvisits", "totalvisitas"), DEFAULT_TOTAL_VISITS))

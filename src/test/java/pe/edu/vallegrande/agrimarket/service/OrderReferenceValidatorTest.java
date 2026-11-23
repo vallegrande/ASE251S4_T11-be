@@ -1,10 +1,11 @@
 package pe.edu.vallegrande.agrimarket.service;
 
-import pe.edu.vallegrande.agrimarket.exception.ResourceNotFoundException;
 import pe.edu.vallegrande.agrimarket.model.mongo.Product;
 import pe.edu.vallegrande.agrimarket.repository.mongo.ProductRepository;
 import pe.edu.vallegrande.agrimarket.repository.sql.StoreRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
 
@@ -23,15 +24,26 @@ class OrderReferenceValidatorTest {
     @Test
     void rejectsEmptyProductList() {
         StepVerifier.create(validator.validateProductsExist(List.of(), "Debe registrar items"))
-                .expectErrorMatches(error -> error instanceof ResourceNotFoundException
-                        && "Debe registrar items".equals(error.getMessage()))
+                .expectErrorMatches(error -> error instanceof ResponseStatusException exception
+                        && exception.getStatusCode() == HttpStatus.BAD_REQUEST
+                        && "Debe registrar items".equals(exception.getReason()))
                 .verify();
     }
 
     @Test
     void rejectsNonNumericProductId() {
         StepVerifier.create(validator.validateProductsExist(List.of("invalid"), "Debe registrar items"))
-                .expectError(ResourceNotFoundException.class)
+                .expectErrorMatches(error -> error instanceof ResponseStatusException exception
+                        && exception.getStatusCode() == HttpStatus.BAD_REQUEST)
+                .verify();
+    }
+
+    @Test
+    void rejectsNullProductIdAsBadRequest() {
+        StepVerifier.create(validator.validateProductsExist(java.util.Arrays.asList((String) null),
+                        "Debe registrar items"))
+                .expectErrorMatches(error -> error instanceof ResponseStatusException exception
+                        && exception.getStatusCode() == HttpStatus.BAD_REQUEST)
                 .verify();
     }
 

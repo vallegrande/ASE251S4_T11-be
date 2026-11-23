@@ -5,7 +5,6 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
@@ -17,6 +16,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 import pe.edu.vallegrande.agrimarket.validation.ValidationLimits;
 
 import java.time.LocalDate;
@@ -69,7 +69,9 @@ public class Customer {
 
     @NotNull(message = "ubigeo es obligatorio")
     @Valid
-    private GeographicDivision ubigeo;
+    @Field("ubigeo")
+    @JsonProperty("ubigeo")
+    private GeographicDivision geographicDivision;
 
     @NotBlank(message = "password es obligatorio al crear el cliente")
     @Size(max = 255, message = "password no puede superar los 255 caracteres")

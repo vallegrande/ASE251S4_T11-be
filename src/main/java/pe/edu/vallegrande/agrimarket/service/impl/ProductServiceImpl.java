@@ -23,7 +23,6 @@ import reactor.core.scheduler.Schedulers;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -173,10 +172,6 @@ public class ProductServiceImpl implements ProductService {
                     return productRepository.save(existing);
                 });
     }
-
-    // ------------------------------------------------------------------
-    // Carga masiva (importacion) y exportacion
-    // ------------------------------------------------------------------
 
     @Override
     public Mono<BulkImportResult> importProducts(byte[] content, String filename) {

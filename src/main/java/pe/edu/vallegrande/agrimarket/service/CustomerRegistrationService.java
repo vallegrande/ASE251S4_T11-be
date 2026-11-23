@@ -42,7 +42,7 @@ public class CustomerRegistrationService {
             return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT,
                     "Ya existe una cuenta con ese email o documento"));
         }
-        return geographicDivisionRepository.findById(request.getUbigeoId())
+        return geographicDivisionRepository.findById(request.getGeographicDivisionId())
                 .switchIfEmpty(Mono.error(new ResponseStatusException(
                         HttpStatus.BAD_REQUEST, "El ubigeo indicado no existe")))
                 .flatMap(division -> customerService.create(buildCustomer(request, email, division)))
@@ -61,7 +61,7 @@ public class CustomerRegistrationService {
                 .email(email)
                 .phone(request.getPhone().trim())
                 .address(request.getAddress())
-                .ubigeo(division)
+                .geographicDivision(division)
                 .password(request.getPassword())
                 .totalVisits(0)
                 .customerSince(LocalDate.now())

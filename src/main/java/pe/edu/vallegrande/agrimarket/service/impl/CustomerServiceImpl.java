@@ -159,7 +159,7 @@ public class CustomerServiceImpl implements CustomerService {
         existing.setEmail(email);
         existing.setPhone(customer.getPhone());
         existing.setAddress(customer.getAddress());
-        existing.setUbigeo(customer.getUbigeo());
+        existing.setGeographicDivision(customer.getGeographicDivision());
         if (customer.getPassword() != null && !customer.getPassword().isBlank()) {
             if (!PasswordPolicy.isValid(customer.getPassword())) {
                 return Mono.error(new ResponseStatusException(

@@ -46,14 +46,14 @@ public class StoreServiceImpl implements StoreService {
 
     @Override
     public Mono<Store> create(StoreRequest request) {
-        return validateGeographicDivision(request.getUbigeoId())
+        return validateGeographicDivision(request.getGeographicDivisionId())
                 .then(Mono.defer(() -> {
                     LocalDateTime now = LocalDateTime.now();
                     Store store = Store.builder()
                             .storeName(request.getStoreName().trim())
                             .address(normalize(request.getAddress()))
                             .phone(normalize(request.getPhone()))
-                            .ubigeoId(request.getUbigeoId())
+                            .geographicDivisionId(request.getGeographicDivisionId())
                             .isActive(true)
                             .createdAt(now)
                             .updatedAt(now)
@@ -64,13 +64,13 @@ public class StoreServiceImpl implements StoreService {
 
     @Override
     public Mono<Store> update(Integer storeId, StoreRequest request) {
-        return validateGeographicDivision(request.getUbigeoId())
+        return validateGeographicDivision(request.getGeographicDivisionId())
                 .then(findExistingStore(storeId))
                 .flatMap(store -> {
                     store.setStoreName(request.getStoreName().trim());
                     store.setAddress(normalize(request.getAddress()));
                     store.setPhone(normalize(request.getPhone()));
-                    store.setUbigeoId(request.getUbigeoId());
+                    store.setGeographicDivisionId(request.getGeographicDivisionId());
                     store.setUpdatedAt(LocalDateTime.now());
                     return storeRepository.save(store);
                 });
