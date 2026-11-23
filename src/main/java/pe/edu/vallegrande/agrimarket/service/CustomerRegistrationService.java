@@ -21,6 +21,8 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class CustomerRegistrationService {
 
+    private static final int INITIAL_TOTAL_VISITS = 0;
+
     private final StaffUserRepository staffUserRepository;
     private final CustomerRepository customerRepository;
     private final GeographicDivisionRepository geographicDivisionRepository;
@@ -63,7 +65,7 @@ public class CustomerRegistrationService {
                 .address(request.getAddress())
                 .geographicDivision(division)
                 .password(request.getPassword())
-                .totalVisits(0)
+                .totalVisits(INITIAL_TOTAL_VISITS)
                 .customerSince(LocalDate.now())
                 .isActive(true)
                 .createdAt(now)

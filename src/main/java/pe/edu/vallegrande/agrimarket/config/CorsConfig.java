@@ -23,7 +23,7 @@ public class CorsConfig {
         ));
 
         corsConfig.setAllowedHeaders(List.of(
-                "Authorization", "Content-Type", "Accept", "Origin"
+                "Authorization", "Content-Type", "Accept", "Origin", "X-Session-Token"
         ));
 
         // Wildcard origins require credentials to remain disabled.

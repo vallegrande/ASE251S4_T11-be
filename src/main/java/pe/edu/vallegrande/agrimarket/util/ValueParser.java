@@ -77,12 +77,18 @@ public final class ValueParser {
             return null;
         }
         String trimmed = value.trim();
+        DateTimeParseException lastParseException = null;
+        // Imports accept several common date formats; reject the value only after all have failed.
         for (DateTimeFormatter format : DATE_FORMATS) {
             try {
                 return LocalDate.parse(trimmed, format);
-            } catch (DateTimeParseException ignored) {
+            } catch (DateTimeParseException exception) {
+                lastParseException = exception;
             }
         }
-        throw new IllegalArgumentException("Fecha invalida (use yyyy-MM-dd): " + value);
+        throw new IllegalArgumentException(
+                "Fecha invalida; formatos aceptados: yyyy-MM-dd, d/M/yyyy, d-M-yyyy, d.M.yyyy, yyyy/MM/dd: "
+                        + value,
+                lastParseException);
     }
 }

@@ -3,11 +3,10 @@ package pe.edu.vallegrande.agrimarket.rest;
 import pe.edu.vallegrande.agrimarket.dto.BulkImportResult;
 import pe.edu.vallegrande.agrimarket.model.mongo.Customer;
 import pe.edu.vallegrande.agrimarket.service.CustomerService;
+import pe.edu.vallegrande.agrimarket.util.FileDownloadResponse;
+import pe.edu.vallegrande.agrimarket.util.FilePartContentReader;
 import jakarta.validation.Valid;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
-import org.springframework.core.io.buffer.DataBufferUtils;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.codec.multipart.FilePart;
@@ -19,8 +18,9 @@ import reactor.core.publisher.Mono;
 @RequestMapping("/api/customers")
 public class CustomerRest {
 
-    private static final MediaType XLSX = MediaType.parseMediaType(
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    private static final String CUSTOMER_FILENAME = "clientes";
+    private static final String ACTIVE_SUFFIX = "-activos";
+    private static final String INACTIVE_SUFFIX = "-inactivos";
 
     private final CustomerService customerService;
 
@@ -71,7 +71,7 @@ public class CustomerRest {
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Mono<BulkImportResult> importCustomers(@RequestPart("file") FilePart file) {
-        return readBytes(file)
+        return FilePartContentReader.readBytes(file)
                 .flatMap(content -> customerService.importCustomers(content, file.filename()));
     }
 
@@ -79,37 +79,18 @@ public class CustomerRest {
     public Mono<ResponseEntity<Resource>> exportExcel(
             @RequestParam(name = "isActive", required = false) Boolean isActive) {
         return customerService.exportCustomersExcel(isActive)
-                .map(bytes -> ResponseEntity.ok()
-                        .header(HttpHeaders.CONTENT_DISPOSITION,
-                                "attachment; filename=\"" + exportFilename(isActive, "xlsx") + "\"")
-                        .contentType(XLSX)
-                        .body(new ByteArrayResource(bytes)));
+                .map(bytes -> FileDownloadResponse.excel(bytes, exportFilename(isActive)));
     }
 
     @GetMapping("/export/pdf")
     public Mono<ResponseEntity<Resource>> exportPdf(
             @RequestParam(name = "isActive", required = false) Boolean isActive) {
         return customerService.exportCustomersPdf(isActive)
-                .map(bytes -> ResponseEntity.ok()
-                        .header(HttpHeaders.CONTENT_DISPOSITION,
-                                "attachment; filename=\"" + exportFilename(isActive, "pdf") + "\"")
-                        .contentType(MediaType.APPLICATION_PDF)
-                        .body(new ByteArrayResource(bytes)));
+                .map(bytes -> FileDownloadResponse.pdf(bytes, exportFilename(isActive)));
     }
 
-    private String exportFilename(Boolean isActive, String extension) {
-        String status = isActive == null ? "" : isActive ? "-activos" : "-inactivos";
-        return "clientes" + status + "." + extension;
-    }
-
-    private Mono<byte[]> readBytes(FilePart file) {
-        return DataBufferUtils.join(file.content())
-                .map(dataBuffer -> {
-                    byte[] bytes = new byte[dataBuffer.readableByteCount()];
-                    dataBuffer.read(bytes);
-                    DataBufferUtils.release(dataBuffer);
-                    return bytes;
-                })
-                .defaultIfEmpty(new byte[0]);
+    private String exportFilename(Boolean isActive) {
+        String status = isActive == null ? "" : isActive ? ACTIVE_SUFFIX : INACTIVE_SUFFIX;
+        return CUSTOMER_FILENAME + status;
     }
 }

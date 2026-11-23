@@ -33,4 +33,15 @@ public class ApiExceptionHandler {
                 "message", "El registro ya existe",
                 "timestamp", LocalDateTime.now())));
     }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public Mono<ResponseEntity<Map<String, Object>>> handleIllegalArgumentException(
+            IllegalArgumentException exception) {
+        return Mono.just(ResponseEntity.badRequest().body(Map.of(
+                "status", HttpStatus.BAD_REQUEST.value(),
+                "message", exception.getMessage() == null
+                        ? "Uno o más valores de la solicitud no son válidos"
+                        : exception.getMessage(),
+                "timestamp", LocalDateTime.now())));
+    }
 }

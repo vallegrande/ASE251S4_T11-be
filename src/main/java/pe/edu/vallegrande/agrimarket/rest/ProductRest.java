@@ -4,11 +4,10 @@ import pe.edu.vallegrande.agrimarket.dto.BulkImportResult;
 import pe.edu.vallegrande.agrimarket.dto.ProductPublicationRequest;
 import pe.edu.vallegrande.agrimarket.model.mongo.Product;
 import pe.edu.vallegrande.agrimarket.service.ProductService;
+import pe.edu.vallegrande.agrimarket.util.FileDownloadResponse;
+import pe.edu.vallegrande.agrimarket.util.FilePartContentReader;
 import jakarta.validation.Valid;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
-import org.springframework.core.io.buffer.DataBufferUtils;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.codec.multipart.FilePart;
@@ -22,8 +21,7 @@ import reactor.core.publisher.Mono;
 @Validated
 public class ProductRest {
 
-    private static final MediaType XLSX = MediaType.parseMediaType(
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    private static final String PRODUCT_FILENAME = "productos";
 
     private final ProductService productService;
 
@@ -81,36 +79,19 @@ public class ProductRest {
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Mono<BulkImportResult> importProducts(@RequestPart("file") FilePart file) {
-        return readBytes(file)
+        return FilePartContentReader.readBytes(file)
                 .flatMap(content -> productService.importProducts(content, file.filename()));
     }
 
     @GetMapping("/export/excel")
     public Mono<ResponseEntity<Resource>> exportExcel() {
         return productService.exportProductsExcel()
-                .map(bytes -> ResponseEntity.ok()
-                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"productos.xlsx\"")
-                        .contentType(XLSX)
-                        .body(new ByteArrayResource(bytes)));
+                .map(bytes -> FileDownloadResponse.excel(bytes, PRODUCT_FILENAME));
     }
 
     @GetMapping("/export/pdf")
     public Mono<ResponseEntity<Resource>> exportPdf() {
         return productService.exportProductsPdf()
-                .map(bytes -> ResponseEntity.ok()
-                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"productos.pdf\"")
-                        .contentType(MediaType.APPLICATION_PDF)
-                        .body(new ByteArrayResource(bytes)));
-    }
-
-    private Mono<byte[]> readBytes(FilePart file) {
-        return DataBufferUtils.join(file.content())
-                .map(dataBuffer -> {
-                    byte[] bytes = new byte[dataBuffer.readableByteCount()];
-                    dataBuffer.read(bytes);
-                    DataBufferUtils.release(dataBuffer);
-                    return bytes;
-                })
-                .defaultIfEmpty(new byte[0]);
+                .map(bytes -> FileDownloadResponse.pdf(bytes, PRODUCT_FILENAME));
     }
 }
