@@ -127,37 +127,39 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     @Override
     public Mono<PurchaseOrderWithDetailsDTO> updateStatus(Integer id, StatusUpdateRequest req) {
         return parseNextStatus(req.status())
-                .flatMap(nextStatus -> purchaseOrderRepository.findById(id)
-                        .switchIfEmpty(Mono.error(new ResourceNotFoundException(
-                                "PurchaseOrder no encontrado con id: " + id)))
-                        .flatMap(order -> applyStatusTransition(id, order, nextStatus))
+                .flatMap(nextStatus -> findPurchaseOrderForStatusUpdate(id)
+                        .flatMap(order -> transitionPurchaseOrderStatus(id, order, nextStatus))
                         .as(transactionalOperator::transactional));
     }
 
     private Mono<PurchaseOrderStatus> parseNextStatus(String status) {
-        PurchaseOrderStatus nextStatus;
-        try {
-            nextStatus = PurchaseOrderStatus.valueOf(status.trim().toUpperCase());
-        } catch (IllegalArgumentException | NullPointerException exception) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "status debe ser uno de: " + List.of(PurchaseOrderStatus.values())));
-        }
-        return Mono.just(nextStatus);
+        return Mono.fromCallable(() -> EnumValueParser.parse(
+                status, PurchaseOrderStatus.class, "status debe ser uno de: " + List.of(PurchaseOrderStatus.values())));
     }
 
-    private Mono<PurchaseOrderWithDetailsDTO> applyStatusTransition(
+    private Mono<PurchaseOrder> findPurchaseOrderForStatusUpdate(Integer id) {
+        return purchaseOrderRepository.findById(id)
+                .switchIfEmpty(Mono.error(
+                        new ResourceNotFoundException("PurchaseOrder no encontrado con id: " + id)));
+    }
+
+    private Mono<PurchaseOrderWithDetailsDTO> transitionPurchaseOrderStatus(
             Integer id, PurchaseOrder order, PurchaseOrderStatus nextStatus) {
         if (nextStatus.name().equals(order.getStatus())) {
             return findByIdWithDetails(id);
         }
+        return validateStatusTransition(order)
+                .then(receiveStockIfNeeded(id, order, nextStatus))
+                .then(saveUpdatedStatus(id, order, nextStatus));
+    }
+
+    private Mono<Void> validateStatusTransition(PurchaseOrder order) {
         if (!PurchaseOrderStatus.PENDING.name().equalsIgnoreCase(order.getStatus())) {
             return Mono.error(new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Solo una orden PENDING puede cambiar a RECEIVED o CANCELLED"));
         }
-        return receiveStockIfNeeded(id, order, nextStatus)
-                .then(saveUpdatedStatus(id, order, nextStatus));
+        return Mono.empty();
     }
 
     private Mono<Void> receiveStockIfNeeded(
@@ -180,18 +182,17 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         order.setStatus(nextStatus.name());
         order.setUpdatedAt(LocalDateTime.now());
         return purchaseOrderRepository.save(order)
-                .flatMap(saved -> purchaseOrderDetailRepository.findByPurchaseOrderId(id)
-                        .collectList()
-                        .map(items -> buildDTO(saved, items)));
+                .flatMap(this::findWithDetails);
     }
 
     private Mono<Void> validateInitialStatus(String status) {
-        if (!PurchaseOrderStatus.PENDING.name().equalsIgnoreCase(status.trim())) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Una orden nueva debe iniciar con status PENDING"));
-        }
-        return Mono.empty();
+        return Mono.fromCallable(() -> EnumValueParser.parse(
+                        status, PurchaseOrderStatus.class, "Una orden nueva debe iniciar con status PENDING"))
+                .flatMap(initialStatus -> initialStatus == PurchaseOrderStatus.PENDING
+                        ? Mono.empty()
+                        : Mono.error(new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                "Una orden nueva debe iniciar con status PENDING")));
     }
 
     private Mono<Void> validateEditable(PurchaseOrder order) {
@@ -204,12 +205,14 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     }
 
     private Mono<Void> validateUpdateStatus(String status) {
-        if (!PurchaseOrderStatus.PENDING.name().equalsIgnoreCase(status.trim())) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Usa PATCH /api/purchase-orders/{id}/status para cambiar el estado"));
-        }
-        return Mono.empty();
+        return Mono.fromCallable(() -> EnumValueParser.parse(
+                        status, PurchaseOrderStatus.class,
+                        "Usa PATCH /api/purchase-orders/{id}/status para cambiar el estado"))
+                .flatMap(requestedStatus -> requestedStatus == PurchaseOrderStatus.PENDING
+                        ? Mono.empty()
+                        : Mono.error(new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                "Usa PATCH /api/purchase-orders/{id}/status para cambiar el estado")));
     }
 
     private BigDecimal calculateTotal(List<PurchaseOrderItemDTO> items) {

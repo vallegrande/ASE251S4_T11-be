@@ -58,7 +58,6 @@ public class CartRest {
         return cartService.removeItem(email, sessionToken, productId);
     }
 
-    // Checkout requiere un CLIENTE autenticado; el pago de este proyecto es simulado.
     @PostMapping("/checkout")
     public Mono<CheckoutResponse> checkout(
             @AuthenticationPrincipal String email,

@@ -36,12 +36,12 @@ public class InventoryRest {
 
     @PostMapping
     public Mono<Inventory> create(@Valid @RequestBody InventoryRequest request) {
-        return inventoryService.create(toInventory(request));
+        return inventoryService.create(mapToInventory(request));
     }
 
     @PutMapping("/{id}")
     public Mono<Inventory> update(@PathVariable Integer id, @Valid @RequestBody InventoryRequest request) {
-        return inventoryService.update(id, toInventory(request));
+        return inventoryService.update(id, mapToInventory(request));
     }
 
     @DeleteMapping("/{id}")
@@ -49,7 +49,7 @@ public class InventoryRest {
         return inventoryService.delete(id).thenReturn(ResponseEntity.noContent().build());
     }
 
-    private Inventory toInventory(InventoryRequest request) {
+    private Inventory mapToInventory(InventoryRequest request) {
         return Inventory.builder()
                 .productId(request.getProductId())
                 .storeId(request.getStoreId())

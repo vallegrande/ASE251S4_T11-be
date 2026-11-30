@@ -79,17 +79,17 @@ public class CustomerRest {
     public Mono<ResponseEntity<Resource>> exportExcel(
             @RequestParam(name = "isActive", required = false) Boolean isActive) {
         return customerService.exportCustomersExcel(isActive)
-                .map(bytes -> FileDownloadResponse.excel(bytes, exportFilename(isActive)));
+                .map(bytes -> FileDownloadResponse.excel(bytes, buildExportFileName(isActive)));
     }
 
     @GetMapping("/export/pdf")
     public Mono<ResponseEntity<Resource>> exportPdf(
             @RequestParam(name = "isActive", required = false) Boolean isActive) {
         return customerService.exportCustomersPdf(isActive)
-                .map(bytes -> FileDownloadResponse.pdf(bytes, exportFilename(isActive)));
+                .map(bytes -> FileDownloadResponse.pdf(bytes, buildExportFileName(isActive)));
     }
 
-    private String exportFilename(Boolean isActive) {
+    private String buildExportFileName(Boolean isActive) {
         String status = isActive == null ? "" : isActive ? ACTIVE_SUFFIX : INACTIVE_SUFFIX;
         return CUSTOMER_FILENAME + status;
     }

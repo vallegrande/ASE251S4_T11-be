@@ -45,7 +45,6 @@ public class PurchaseOrderRest {
         return purchaseOrderService.create(req);
     }
 
-    // ADMIN/VENDEDOR: registra un lote completo; si una compra falla, se revierte todo el lote.
     @PostMapping("/batch")
     public Mono<List<PurchaseOrderWithDetailsDTO>> createBatch(
             @RequestBody
@@ -61,7 +60,6 @@ public class PurchaseOrderRest {
         return purchaseOrderService.update(id, req);
     }
 
-    // ADMIN/VENDEDOR: recibe o cancela una compra; al recibirla, suma sus cantidades al inventario.
     @PatchMapping("/{id}/status")
     public Mono<PurchaseOrderWithDetailsDTO> updateStatus(
             @PathVariable Integer id,

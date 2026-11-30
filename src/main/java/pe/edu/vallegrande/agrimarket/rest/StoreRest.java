@@ -29,13 +29,11 @@ public class StoreRest {
         this.storeService = storeService;
     }
 
-    // Público: muestra solo las tiendas disponibles para recojo.
     @GetMapping
     public Flux<Store> findAll() {
         return storeService.findAll();
     }
 
-    // Público: una tienda inactiva no se muestra por ID.
     @GetMapping("/{id}")
     public Mono<ResponseEntity<Store>> findById(@PathVariable Integer id) {
         return storeService.findById(id)
@@ -44,13 +42,11 @@ public class StoreRest {
                         ignored -> Mono.just(ResponseEntity.notFound().build()));
     }
 
-    // ADMIN: incluye tiendas inactivas para revisarlas o reactivarlas.
     @GetMapping("/manage")
     public Flux<Store> findAllForManagement() {
         return storeService.findAllForManagement();
     }
 
-    // ADMIN: consulta una tienda aunque esté inactiva.
     @GetMapping("/manage/{id}")
     public Mono<ResponseEntity<Store>> findByIdForManagement(@PathVariable Integer id) {
         return storeService.findByIdForManagement(id)

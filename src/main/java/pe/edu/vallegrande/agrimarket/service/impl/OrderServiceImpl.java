@@ -8,6 +8,7 @@ import pe.edu.vallegrande.agrimarket.dto.StatusUpdateRequest;
 import pe.edu.vallegrande.agrimarket.dto.UpdateOrderRequest;
 import pe.edu.vallegrande.agrimarket.exception.ResourceNotFoundException;
 import pe.edu.vallegrande.agrimarket.model.sql.Order;
+import pe.edu.vallegrande.agrimarket.model.sql.OrderDeliveryType;
 import pe.edu.vallegrande.agrimarket.model.sql.OrderDetail;
 import pe.edu.vallegrande.agrimarket.model.sql.OrderStatus;
 import pe.edu.vallegrande.agrimarket.repository.mongo.CustomerRepository;
@@ -32,6 +33,12 @@ import java.util.Set;
 public class OrderServiceImpl implements OrderService {
 
     private static final String PAYMENT_STATUS_PAID = "PAID";
+    private static final String INVALID_ORDER_STATUS_MESSAGE = "status no es válido para una orden";
+    private static final String INVALID_CURRENT_ORDER_STATUS_MESSAGE = "El pedido tiene un estado desconocido";
+    private static final String INVALID_ORDER_TRANSITION_MESSAGE =
+            "Transición inválida. El pedido debe estar pagado y avanzar: "
+                    + "PAID -> PREPARING -> READY_FOR_PICKUP -> COMPLETED";
+    private static final String UNPAID_ORDER_MESSAGE = "No se puede avanzar un pedido sin pago confirmado";
     private static final Set<OrderStatus> ALLOWED_TARGET_STATUSES = Set.of(
             OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP, OrderStatus.COMPLETED);
 
@@ -168,68 +175,66 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public Mono<OrderWithDetailsDTO> updateStatus(Integer id, StatusUpdateRequest req) {
         return parseNextStatus(req.status())
-                .flatMap(nextStatus -> orderRepository.findById(id)
-                        .switchIfEmpty(Mono.error(
-                                new ResourceNotFoundException("Order no encontrado con id: " + id)))
-                        .flatMap(order -> applyStatusTransition(order, nextStatus)));
+                .flatMap(nextStatus -> findOrderForStatusUpdate(id)
+                        .flatMap(order -> transitionOrderStatus(order, nextStatus)));
     }
 
     private Mono<OrderStatus> parseNextStatus(String status) {
-        OrderStatus nextStatus;
-        try {
-            nextStatus = OrderStatus.valueOf(status.trim().toUpperCase());
-        } catch (IllegalArgumentException | NullPointerException exception) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "status debe ser uno de: " + List.of(OrderStatus.values())));
-        }
-        if (!ALLOWED_TARGET_STATUSES.contains(nextStatus)) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Solo puedes cambiar el pedido a PREPARING, READY_FOR_PICKUP o COMPLETED"));
-        }
-        return Mono.just(nextStatus);
+        return Mono.fromCallable(() -> EnumValueParser.parse(
+                        status, OrderStatus.class, "status debe ser uno de: " + List.of(OrderStatus.values())))
+                .flatMap(nextStatus -> ALLOWED_TARGET_STATUSES.contains(nextStatus)
+                        ? Mono.just(nextStatus)
+                        : Mono.error(new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                "Solo puedes cambiar el pedido a PREPARING, READY_FOR_PICKUP o COMPLETED")));
     }
 
-    private Mono<OrderWithDetailsDTO> applyStatusTransition(Order order, OrderStatus nextStatus) {
+    private Mono<Order> findOrderForStatusUpdate(Integer id) {
+        return orderRepository.findById(id)
+                .switchIfEmpty(Mono.error(
+                        new ResourceNotFoundException("Order no encontrado con id: " + id)));
+    }
+
+    private Mono<OrderWithDetailsDTO> transitionOrderStatus(Order order, OrderStatus nextStatus) {
         if (nextStatus.name().equals(order.getStatus())) {
             return findOrderWithDetails(order);
         }
-        OrderStatus currentStatus;
-        try {
-            currentStatus = OrderStatus.valueOf(order.getStatus().trim().toUpperCase());
-        } catch (IllegalArgumentException | NullPointerException exception) {
-            return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, "El pedido tiene un estado desconocido"));
-        }
-        if (!isValidTransition(currentStatus, nextStatus)) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Transición inválida. El pedido debe estar pagado y avanzar: " +
-                            "PAID -> PREPARING -> READY_FOR_PICKUP -> COMPLETED"));
-        }
-        return ensurePaymentConfirmed(order, nextStatus);
+        return Mono.fromCallable(() -> EnumValueParser.parse(
+                        order.getStatus(), OrderStatus.class, HttpStatus.CONFLICT,
+                        INVALID_CURRENT_ORDER_STATUS_MESSAGE))
+                .flatMap(currentStatus -> validateStatusTransition(currentStatus, nextStatus))
+                .then(confirmPayment(order))
+                .then(saveOrderWithStatus(order, nextStatus));
     }
 
-    private boolean isValidTransition(OrderStatus currentStatus, OrderStatus nextStatus) {
-        return switch (currentStatus) {
+    private Mono<Void> validateStatusTransition(OrderStatus currentStatus, OrderStatus nextStatus) {
+        boolean valid = switch (currentStatus) {
             case PAID -> nextStatus == OrderStatus.PREPARING;
             case PREPARING -> nextStatus == OrderStatus.READY_FOR_PICKUP;
             case READY_FOR_PICKUP -> nextStatus == OrderStatus.COMPLETED;
             default -> false;
         };
+        if (!valid) {
+            return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, INVALID_ORDER_TRANSITION_MESSAGE));
+        }
+        return Mono.empty();
     }
 
-    private Mono<OrderWithDetailsDTO> ensurePaymentConfirmed(Order order, OrderStatus nextStatus) {
+    private Mono<Void> confirmPayment(Order order) {
         return paymentRepository.existsByOrderIdAndPaymentStatus(order.getOrderId(), PAYMENT_STATUS_PAID)
                 .flatMap(isPaid -> {
                     if (!isPaid) {
                         return Mono.error(new ResponseStatusException(
-                                HttpStatus.CONFLICT, "No se puede avanzar un pedido sin pago confirmado"));
+                                HttpStatus.CONFLICT, UNPAID_ORDER_MESSAGE));
                     }
-                    order.setStatus(nextStatus.name());
-                    order.setUpdatedAt(LocalDateTime.now());
-                    return orderRepository.save(order).flatMap(this::findOrderWithDetails);
+                    return Mono.empty();
                 });
+    }
+
+    private Mono<OrderWithDetailsDTO> saveOrderWithStatus(Order order, OrderStatus nextStatus) {
+        order.setStatus(nextStatus.name());
+        order.setUpdatedAt(LocalDateTime.now());
+        return orderRepository.save(order).flatMap(this::findOrderWithDetails);
     }
 
     private Mono<Void> validateCreateOrderRequest(CreateOrderRequest req) {
@@ -244,13 +249,8 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private Mono<Void> validateOrderStatus(String status) {
-        try {
-            OrderStatus.valueOf(status.trim().toUpperCase());
-        } catch (IllegalArgumentException | NullPointerException exception) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "status no es válido para una orden"));
-        }
-        return Mono.empty();
+        return Mono.fromCallable(() -> EnumValueParser.parse(
+                status, OrderStatus.class, INVALID_ORDER_STATUS_MESSAGE)).then();
     }
 
     private Mono<Void> validateUpdateOrderRequest(UpdateOrderRequest req) {
@@ -264,9 +264,10 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private Mono<Void> validateDeliveryType(String deliveryType) {
-        if (!"recogida".equals(deliveryType)) {
+        String allowedDeliveryType = OrderDeliveryType.PICKUP.value();
+        if (!allowedDeliveryType.equals(deliveryType)) {
             return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "deliveryType solo puede ser 'recogida'"));
+                    HttpStatus.BAD_REQUEST, "deliveryType solo puede ser '" + allowedDeliveryType + "'"));
         }
         return Mono.empty();
     }

@@ -20,7 +20,6 @@ public class PaymentRest {
         this.paymentService = paymentService;
     }
 
-    // CLIENTE: consulta únicamente el pago asociado a uno de sus pedidos.
     @GetMapping("/{paymentId}")
     public Mono<PaymentResponse> findById(
             @PathVariable Integer paymentId,
@@ -28,7 +27,6 @@ public class PaymentRest {
         return paymentService.findForCustomer(paymentId, email);
     }
 
-    // Solo simula la confirmación; no realiza un cobro real ni llama a una pasarela.
     @PostMapping("/{paymentId}/simulate-confirmation")
     public Mono<PaymentResponse> simulateConfirmation(
             @PathVariable Integer paymentId,

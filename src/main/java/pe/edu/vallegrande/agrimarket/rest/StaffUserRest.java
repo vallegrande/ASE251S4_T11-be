@@ -18,7 +18,6 @@ public class StaffUserRest {
         this.staffUserService = staffUserService;
     }
 
-    // ADMIN: lista las cuentas internas de administradores y vendedores.
     @GetMapping
     public Flux<StaffUser> findAll() {
         return staffUserService.findAll();
