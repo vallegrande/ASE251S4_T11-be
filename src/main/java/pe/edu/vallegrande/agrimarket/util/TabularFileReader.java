@@ -29,6 +29,10 @@ public final class TabularFileReader {
     private static final int UTF8_BOM_BYTE_3 = 0xBF;
     private static final char COMMA_DELIMITER = ',';
     private static final char SEMICOLON_DELIMITER = ';';
+    private static final String CSV_LINE_SEPARATOR_REGEX = "\n";
+    private static final String CSV_EXTENSION = ".csv";
+    private static final String XLSX_EXTENSION = ".xlsx";
+    private static final String XLS_EXTENSION = ".xls";
     private static final int FIRST_WORKSHEET_INDEX = 0;
     private static final int HEADER_ROW_OFFSET = 1;
 
@@ -41,13 +45,14 @@ public final class TabularFileReader {
         }
         String name = filename == null ? "" : filename.toLowerCase(Locale.ROOT);
         try {
-            if (name.endsWith(".csv")) {
+            if (name.endsWith(CSV_EXTENSION)) {
                 return readCsv(content);
             }
-            if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
+            if (name.endsWith(XLSX_EXTENSION) || name.endsWith(XLS_EXTENSION)) {
                 return readExcel(content);
             }
-            throw new IllegalArgumentException("Formato no soportado. Use un archivo .xlsx, .xls o .csv");
+            throw new IllegalArgumentException("Formato no soportado. Use un archivo "
+                    + XLSX_EXTENSION + ", " + XLS_EXTENSION + " o " + CSV_EXTENSION);
         } catch (IOException e) {
             throw new IllegalArgumentException("No se pudo leer el archivo: " + e.getMessage(), e);
         }
@@ -75,7 +80,7 @@ public final class TabularFileReader {
 
     private static char detectDelimiter(String text) {
         char delimiter = COMMA_DELIMITER;
-        String firstLine = text.split("\n")[0];
+        String firstLine = text.split(CSV_LINE_SEPARATOR_REGEX)[0];
         long commas = firstLine.chars().filter(ch -> ch == COMMA_DELIMITER).count();
         long semicolons = firstLine.chars().filter(ch -> ch == SEMICOLON_DELIMITER).count();
         if (semicolons > commas) {

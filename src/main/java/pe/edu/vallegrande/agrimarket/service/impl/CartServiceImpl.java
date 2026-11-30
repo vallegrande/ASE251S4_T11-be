@@ -59,12 +59,8 @@ public class CartServiceImpl implements CartService {
 
     @Override
     public Mono<Cart> addItem(String email, String sessionToken, String productId, Integer quantity) {
-        if (!isValidQuantity(quantity)) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "quantity debe estar entre " + MIN_ITEM_QUANTITY
-                            + " y " + MAX_ITEM_QUANTITY));
-        }
-        return findOrCreateActiveCart(email, sessionToken)
+        return validateQuantity(quantity)
+                .then(Mono.defer(() -> findOrCreateActiveCart(email, sessionToken)))
                 .flatMap(cart -> findActiveProduct(productId)
                         .flatMap(product -> addProductToCart(cart, product, productId, quantity)));
     }
@@ -109,12 +105,8 @@ public class CartServiceImpl implements CartService {
 
     @Override
     public Mono<Cart> updateItem(String email, String sessionToken, String productId, Integer quantity) {
-        if (!isValidQuantity(quantity)) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "quantity debe estar entre " + MIN_ITEM_QUANTITY
-                            + " y " + MAX_ITEM_QUANTITY));
-        }
-        return findOrCreateActiveCart(email, sessionToken)
+        return validateQuantity(quantity)
+                .then(Mono.defer(() -> findOrCreateActiveCart(email, sessionToken)))
                 .flatMap(cart -> {
                     ensureCartIsOpen(cart);
                     CartItem item = cart.getItems().stream()
@@ -210,6 +202,15 @@ public class CartServiceImpl implements CartService {
         return quantity != null
                 && quantity >= MIN_ITEM_QUANTITY
                 && quantity <= MAX_ITEM_QUANTITY;
+    }
+
+    private Mono<Void> validateQuantity(Integer quantity) {
+        if (isValidQuantity(quantity)) {
+            return Mono.empty();
+        }
+        return Mono.error(new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "quantity debe estar entre " + MIN_ITEM_QUANTITY
+                        + " y " + MAX_ITEM_QUANTITY));
     }
 
     private Mono<Customer> findCustomer(String email) {

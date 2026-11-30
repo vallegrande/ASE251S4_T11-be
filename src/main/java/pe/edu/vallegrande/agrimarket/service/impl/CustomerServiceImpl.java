@@ -194,20 +194,26 @@ public class CustomerServiceImpl implements CustomerService {
         }
         String normalizedType = docType.trim().toUpperCase();
         String normalizedNumber = docNumber.trim();
-        boolean valid = switch (normalizedType) {
-            case "DNI" -> hasExpectedDocumentLength(normalizedNumber, DNI_DOCUMENT_NUMBER_LENGTH);
-            case "RUC" -> hasExpectedDocumentLength(normalizedNumber, RUC_DOCUMENT_NUMBER_LENGTH);
-            case "CE" -> hasExpectedDocumentLength(normalizedNumber, CE_DOCUMENT_NUMBER_LENGTH);
-            default -> false;
-        };
-        if (valid) {
+        return documentFormatError(normalizedType, normalizedNumber);
+    }
+
+    private String documentFormatError(String documentType, String documentNumber) {
+        int expectedLength = expectedDocumentLength(documentType);
+        if (expectedLength == 0) {
+            return UNSUPPORTED_DOCUMENT_TYPE_ERROR;
+        }
+        if (hasExpectedDocumentLength(documentNumber, expectedLength)) {
             return null;
         }
-        return switch (normalizedType) {
-            case "DNI" -> documentLengthError("DNI", DNI_DOCUMENT_NUMBER_LENGTH);
-            case "RUC" -> documentLengthError("RUC", RUC_DOCUMENT_NUMBER_LENGTH);
-            case "CE" -> documentLengthError("CE", CE_DOCUMENT_NUMBER_LENGTH);
-            default -> UNSUPPORTED_DOCUMENT_TYPE_ERROR;
+        return documentLengthError(documentType, expectedLength);
+    }
+
+    private int expectedDocumentLength(String documentType) {
+        return switch (documentType) {
+            case "DNI" -> DNI_DOCUMENT_NUMBER_LENGTH;
+            case "RUC" -> RUC_DOCUMENT_NUMBER_LENGTH;
+            case "CE" -> CE_DOCUMENT_NUMBER_LENGTH;
+            default -> 0;
         };
     }
 
