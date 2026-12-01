@@ -1,5 +1,6 @@
 package pe.edu.vallegrande.agrimarket.rest;
 
+import pe.edu.vallegrande.agrimarket.util.ResponseEntitySupport;
 import pe.edu.vallegrande.agrimarket.model.mongo.Category;
 import pe.edu.vallegrande.agrimarket.service.CategoryService;
 import jakarta.validation.Valid;
@@ -32,7 +33,7 @@ public class CategoryRest {
     public Mono<ResponseEntity<Category>> findById(@PathVariable Long id) {
         return categoryService.findById(id)
                 .map(ResponseEntity::ok)
-                .switchIfEmpty(Mono.just(ResponseEntity.notFound().build()));
+                .switchIfEmpty(ResponseEntitySupport.notFound());
     }
 
     @PostMapping
@@ -49,13 +50,13 @@ public class CategoryRest {
     public Mono<ResponseEntity<Category>> logicalDelete(@PathVariable Long id) {
         return categoryService.logicalDelete(id)
                 .map(ResponseEntity::ok)
-                .switchIfEmpty(Mono.just(ResponseEntity.notFound().build()));
+                .switchIfEmpty(ResponseEntitySupport.notFound());
     }
 
     @PatchMapping("/{id}/restore")
     public Mono<ResponseEntity<Category>> restore(@PathVariable Long id) {
         return categoryService.restore(id)
                 .map(ResponseEntity::ok)
-                .switchIfEmpty(Mono.just(ResponseEntity.notFound().build()));
+                .switchIfEmpty(ResponseEntitySupport.notFound());
     }
 }

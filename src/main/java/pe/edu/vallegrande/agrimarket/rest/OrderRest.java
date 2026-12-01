@@ -1,5 +1,6 @@
 package pe.edu.vallegrande.agrimarket.rest;
 
+import pe.edu.vallegrande.agrimarket.util.ResponseEntitySupport;
 import pe.edu.vallegrande.agrimarket.dto.CreateOrderRequest;
 import pe.edu.vallegrande.agrimarket.dto.OrderWithDetailsDTO;
 import pe.edu.vallegrande.agrimarket.dto.StatusUpdateRequest;
@@ -38,7 +39,7 @@ public class OrderRest {
     public Mono<ResponseEntity<OrderWithDetailsDTO>> findByIdForManagement(@PathVariable Integer id) {
         return orderService.findByIdWithDetails(id)
                 .map(ResponseEntity::ok)
-                .switchIfEmpty(Mono.just(ResponseEntity.notFound().build()));
+                .switchIfEmpty(ResponseEntitySupport.notFound());
     }
 
     @GetMapping
@@ -52,7 +53,7 @@ public class OrderRest {
             @AuthenticationPrincipal String email) {
         return orderService.findByIdWithDetailsForCustomer(id, email)
                 .map(ResponseEntity::ok)
-                .switchIfEmpty(Mono.just(ResponseEntity.notFound().build()));
+                .switchIfEmpty(ResponseEntitySupport.notFound());
     }
 
     @PostMapping

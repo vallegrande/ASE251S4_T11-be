@@ -1,5 +1,6 @@
 package pe.edu.vallegrande.agrimarket.rest;
 
+import pe.edu.vallegrande.agrimarket.util.ResponseEntitySupport;
 import pe.edu.vallegrande.agrimarket.dto.BulkImportResult;
 import pe.edu.vallegrande.agrimarket.model.mongo.Customer;
 import pe.edu.vallegrande.agrimarket.service.CustomerService;
@@ -42,7 +43,7 @@ public class CustomerRest {
     public Mono<ResponseEntity<Customer>> findById(@PathVariable Long id) {
         return customerService.findById(id)
                 .map(ResponseEntity::ok)
-                .switchIfEmpty(Mono.just(ResponseEntity.notFound().build()));
+                .switchIfEmpty(ResponseEntitySupport.notFound());
     }
 
     @PostMapping
@@ -59,14 +60,14 @@ public class CustomerRest {
     public Mono<ResponseEntity<Customer>> logicalDelete(@PathVariable Long id) {
         return customerService.logicalDelete(id)
                 .map(ResponseEntity::ok)
-                .switchIfEmpty(Mono.just(ResponseEntity.notFound().build()));
+                .switchIfEmpty(ResponseEntitySupport.notFound());
     }
 
     @PatchMapping("/{id}/restore")
     public Mono<ResponseEntity<Customer>> restore(@PathVariable Long id) {
         return customerService.restore(id)
                 .map(ResponseEntity::ok)
-                .switchIfEmpty(Mono.just(ResponseEntity.notFound().build()));
+                .switchIfEmpty(ResponseEntitySupport.notFound());
     }
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

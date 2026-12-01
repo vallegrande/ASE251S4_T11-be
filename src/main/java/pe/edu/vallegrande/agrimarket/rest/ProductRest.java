@@ -1,5 +1,6 @@
 package pe.edu.vallegrande.agrimarket.rest;
 
+import pe.edu.vallegrande.agrimarket.util.ResponseEntitySupport;
 import pe.edu.vallegrande.agrimarket.dto.BulkImportResult;
 import pe.edu.vallegrande.agrimarket.dto.ProductPublicationRequest;
 import pe.edu.vallegrande.agrimarket.model.mongo.Product;
@@ -43,7 +44,7 @@ public class ProductRest {
     public Mono<ResponseEntity<Product>> findById(@PathVariable Long id) {
         return productService.findById(id)
                 .map(ResponseEntity::ok)
-                .switchIfEmpty(Mono.just(ResponseEntity.notFound().build()));
+                .switchIfEmpty(ResponseEntitySupport.notFound());
     }
 
     @PostMapping
@@ -60,14 +61,14 @@ public class ProductRest {
     public Mono<ResponseEntity<Product>> logicalDelete(@PathVariable Long id) {
         return productService.logicalDelete(id)
                 .map(ResponseEntity::ok)
-                .switchIfEmpty(Mono.just(ResponseEntity.notFound().build()));
+                .switchIfEmpty(ResponseEntitySupport.notFound());
     }
 
     @PatchMapping("/{id}/restore")
     public Mono<ResponseEntity<Product>> restore(@PathVariable Long id) {
         return productService.restore(id)
                 .map(ResponseEntity::ok)
-                .switchIfEmpty(Mono.just(ResponseEntity.notFound().build()));
+                .switchIfEmpty(ResponseEntitySupport.notFound());
     }
 
     @PatchMapping("/{id}/publication")

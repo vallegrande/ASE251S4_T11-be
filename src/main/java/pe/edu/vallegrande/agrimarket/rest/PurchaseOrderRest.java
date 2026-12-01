@@ -1,5 +1,6 @@
 package pe.edu.vallegrande.agrimarket.rest;
 
+import pe.edu.vallegrande.agrimarket.util.ResponseEntitySupport;
 import pe.edu.vallegrande.agrimarket.dto.CreatePurchaseOrderRequest;
 import pe.edu.vallegrande.agrimarket.dto.PurchaseOrderWithDetailsDTO;
 import pe.edu.vallegrande.agrimarket.dto.StatusUpdateRequest;
@@ -37,7 +38,7 @@ public class PurchaseOrderRest {
     public Mono<ResponseEntity<PurchaseOrderWithDetailsDTO>> findByIdWithDetails(@PathVariable Integer id) {
         return purchaseOrderService.findByIdWithDetails(id)
                 .map(ResponseEntity::ok)
-                .switchIfEmpty(Mono.just(ResponseEntity.notFound().build()));
+                .switchIfEmpty(ResponseEntitySupport.notFound());
     }
 
     @PostMapping

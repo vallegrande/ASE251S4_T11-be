@@ -1,5 +1,6 @@
 package pe.edu.vallegrande.agrimarket.rest;
 
+import pe.edu.vallegrande.agrimarket.util.ResponseEntitySupport;
 import pe.edu.vallegrande.agrimarket.model.mongo.Supplier;
 import pe.edu.vallegrande.agrimarket.service.SupplierService;
 import jakarta.validation.Valid;
@@ -27,7 +28,7 @@ public class SupplierRest {
     public Mono<ResponseEntity<Supplier>> findById(@PathVariable Long id) {
         return supplierService.findById(id)
                 .map(ResponseEntity::ok)
-                .switchIfEmpty(Mono.just(ResponseEntity.notFound().build()));
+                .switchIfEmpty(ResponseEntitySupport.notFound());
     }
 
     @PostMapping
