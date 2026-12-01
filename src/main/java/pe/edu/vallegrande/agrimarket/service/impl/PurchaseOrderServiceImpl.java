@@ -171,6 +171,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             return Mono.error(new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "La orden necesita storeId para recibir el inventario"));
         }
+        // Receiving a purchase order increases stock at its destination store for every line item.
         return purchaseOrderDetailRepository.findByPurchaseOrderId(id)
                 .concatMap(item -> inventoryService.increaseStock(
                         item.getProductId(), order.getStoreId(), item.getQuantity()))
