@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.Collections;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PdfGeneratorTest {
@@ -26,5 +27,14 @@ class PdfGeneratorTest {
             assertTrue(text.contains("Ana <admin@example.com>"));
             assertTrue(text.contains("1 registro"));
         }
+    }
+
+    @Test
+    void rejectsReportsWithoutColumns() {
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> PdfGenerator.write("Reporte", new String[0], Collections.emptyList()));
+
+        assertTrue(exception.getMessage().contains("al menos una columna"));
     }
 }
