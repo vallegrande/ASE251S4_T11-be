@@ -1,6 +1,9 @@
 package pe.edu.vallegrande.agrimarket.service.impl;
 
-import pe.edu.vallegrande.agrimarket.service.*;
+import pe.edu.vallegrande.agrimarket.service.EnumValueParser;
+import pe.edu.vallegrande.agrimarket.service.InventoryService;
+import pe.edu.vallegrande.agrimarket.service.OrderReferenceValidator;
+import pe.edu.vallegrande.agrimarket.service.PurchaseOrderService;
 import pe.edu.vallegrande.agrimarket.dto.CreatePurchaseOrderRequest;
 import pe.edu.vallegrande.agrimarket.dto.PurchaseOrderItemDTO;
 import pe.edu.vallegrande.agrimarket.dto.PurchaseOrderWithDetailsDTO;
@@ -28,6 +31,15 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class PurchaseOrderServiceImpl implements PurchaseOrderService {
+
+    private static final String STATUS_VALUES_MESSAGE_PREFIX = "status debe ser uno de: ";
+    private static final String INITIAL_STATUS_MESSAGE = "Una orden nueva debe iniciar con status PENDING";
+    private static final String EDITABLE_STATUS_MESSAGE = "Solo se puede editar una orden de compra PENDING";
+    private static final String UPDATE_STATUS_ENDPOINT_MESSAGE =
+            "Usa PATCH /api/purchase-orders/{id}/status para cambiar el estado";
+    private static final String REQUIRED_STORE_MESSAGE =
+            "La orden necesita storeId para recibir el inventario";
+    private static final String EMPTY_ITEMS_MESSAGE = "Debe registrar al menos un item en la purchase order";
 
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final PurchaseOrderDetailRepository purchaseOrderDetailRepository;
@@ -71,22 +83,26 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     private Mono<PurchaseOrderWithDetailsDTO> createPurchaseOrder(CreatePurchaseOrderRequest req) {
         return validateInitialStatus(req.getStatus())
                 .then(validateCreate(req))
-                .then(Mono.defer(() -> {
-                    LocalDateTime now = LocalDateTime.now();
-                    PurchaseOrder po = PurchaseOrder.builder()
-                            .purchaseOrderDate(req.getPurchaseOrderDate())
-                            .status(PurchaseOrderStatus.PENDING.name())
-                            .totalAmount(calculateTotal(req.getItems()))
-                            .supplierId(req.getSupplierId())
-                            .storeId(req.getStoreId())
-                            .notes(req.getNotes())
-                            .createdAt(now)
-                            .updatedAt(now)
-                            .build();
+                .then(Mono.defer(() -> persistNewPurchaseOrder(req)));
+    }
 
-                    return purchaseOrderRepository.save(po)
-                            .flatMap(savedOrder -> saveOrderDetails(savedOrder, req.getItems()));
-                }));
+    private Mono<PurchaseOrderWithDetailsDTO> persistNewPurchaseOrder(CreatePurchaseOrderRequest request) {
+        PurchaseOrder purchaseOrder = buildPurchaseOrder(request, LocalDateTime.now());
+        return purchaseOrderRepository.save(purchaseOrder)
+                .flatMap(savedOrder -> saveOrderDetails(savedOrder, request.getItems()));
+    }
+
+    private PurchaseOrder buildPurchaseOrder(CreatePurchaseOrderRequest request, LocalDateTime createdAt) {
+        return PurchaseOrder.builder()
+                .purchaseOrderDate(request.getPurchaseOrderDate())
+                .status(PurchaseOrderStatus.PENDING.name())
+                .totalAmount(calculateTotal(request.getItems()))
+                .supplierId(request.getSupplierId())
+                .storeId(request.getStoreId())
+                .notes(request.getNotes())
+                .createdAt(createdAt)
+                .updatedAt(createdAt)
+                .build();
     }
 
     @Override
@@ -134,7 +150,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
     private Mono<PurchaseOrderStatus> parseNextStatus(String status) {
         return Mono.fromCallable(() -> EnumValueParser.parse(
-                status, PurchaseOrderStatus.class, "status debe ser uno de: " + List.of(PurchaseOrderStatus.values())));
+                status, PurchaseOrderStatus.class, STATUS_VALUES_MESSAGE_PREFIX + List.of(PurchaseOrderStatus.values())));
     }
 
     private Mono<PurchaseOrder> findPurchaseOrderForStatusUpdate(Integer id) {
@@ -169,9 +185,8 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         }
         if (order.getStoreId() == null) {
             return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "La orden necesita storeId para recibir el inventario"));
+                    HttpStatus.BAD_REQUEST, REQUIRED_STORE_MESSAGE));
         }
-        // Receiving a purchase order increases stock at its destination store for every line item.
         return purchaseOrderDetailRepository.findByPurchaseOrderId(id)
                 .concatMap(item -> inventoryService.increaseStock(
                         item.getProductId(), order.getStoreId(), item.getQuantity()))
@@ -188,19 +203,19 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
     private Mono<Void> validateInitialStatus(String status) {
         return Mono.fromCallable(() -> EnumValueParser.parse(
-                        status, PurchaseOrderStatus.class, "Una orden nueva debe iniciar con status PENDING"))
+                        status, PurchaseOrderStatus.class, INITIAL_STATUS_MESSAGE))
                 .flatMap(initialStatus -> initialStatus == PurchaseOrderStatus.PENDING
                         ? Mono.empty()
                         : Mono.error(new ResponseStatusException(
                                 HttpStatus.BAD_REQUEST,
-                                "Una orden nueva debe iniciar con status PENDING")));
+                                INITIAL_STATUS_MESSAGE)));
     }
 
     private Mono<Void> validateEditable(PurchaseOrder order) {
         if (!PurchaseOrderStatus.PENDING.name().equalsIgnoreCase(order.getStatus())) {
             return Mono.error(new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Solo se puede editar una orden de compra PENDING"));
+                    EDITABLE_STATUS_MESSAGE));
         }
         return Mono.empty();
     }
@@ -208,12 +223,12 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     private Mono<Void> validateUpdateStatus(String status) {
         return Mono.fromCallable(() -> EnumValueParser.parse(
                         status, PurchaseOrderStatus.class,
-                        "Usa PATCH /api/purchase-orders/{id}/status para cambiar el estado"))
+                        UPDATE_STATUS_ENDPOINT_MESSAGE))
                 .flatMap(requestedStatus -> requestedStatus == PurchaseOrderStatus.PENDING
                         ? Mono.empty()
                         : Mono.error(new ResponseStatusException(
                                 HttpStatus.BAD_REQUEST,
-                                "Usa PATCH /api/purchase-orders/{id}/status para cambiar el estado")));
+                                UPDATE_STATUS_ENDPOINT_MESSAGE)));
     }
 
     private BigDecimal calculateTotal(List<PurchaseOrderItemDTO> items) {
@@ -235,22 +250,13 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         return orderReferenceValidator.validateStoreAndProducts(
                         storeId,
                         items == null ? null : items.stream().map(PurchaseOrderItemDTO::productId).toList(),
-                        "Debe registrar al menos un item en la purchase order")
+                        EMPTY_ITEMS_MESSAGE)
                 .then(validateSupplierExists(supplierId));
     }
 
     private Mono<Void> validateSupplierExists(String supplierId) {
-        Long id;
-        try {
-            id = Long.valueOf(supplierId);
-        } catch (NumberFormatException | NullPointerException ex) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "supplierId debe ser un número entero válido"));
-        }
-        return supplierRepository.existsById(id)
-                .filter(Boolean::booleanValue)
-                .switchIfEmpty(Mono.error(new ResourceNotFoundException("Supplier no existe con id: " + supplierId)))
-                .then();
+        return orderReferenceValidator.validateNumericReferenceExists(
+                supplierId, "supplierId", supplierRepository::existsById, "Supplier no existe con id: ");
     }
 
     private PurchaseOrderDetail toDetail(PurchaseOrderItemDTO item, Integer purchaseOrderId) {

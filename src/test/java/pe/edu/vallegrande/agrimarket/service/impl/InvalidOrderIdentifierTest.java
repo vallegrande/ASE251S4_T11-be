@@ -14,11 +14,11 @@ import pe.edu.vallegrande.agrimarket.repository.mongo.ProductRepository;
 import pe.edu.vallegrande.agrimarket.repository.mongo.SupplierRepository;
 import pe.edu.vallegrande.agrimarket.repository.sql.OrderDetailRepository;
 import pe.edu.vallegrande.agrimarket.repository.sql.OrderRepository;
-import pe.edu.vallegrande.agrimarket.repository.sql.PaymentRepository;
 import pe.edu.vallegrande.agrimarket.repository.sql.PurchaseOrderDetailRepository;
 import pe.edu.vallegrande.agrimarket.repository.sql.PurchaseOrderRepository;
 import pe.edu.vallegrande.agrimarket.repository.sql.StoreRepository;
 import pe.edu.vallegrande.agrimarket.service.InventoryService;
+import pe.edu.vallegrande.agrimarket.service.OrderLifecycleService;
 import pe.edu.vallegrande.agrimarket.service.OrderReferenceValidator;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -39,9 +39,9 @@ class InvalidOrderIdentifierTest {
         OrderServiceImpl service = new OrderServiceImpl(
                 mock(OrderRepository.class),
                 mock(OrderDetailRepository.class),
-                mock(PaymentRepository.class),
                 mock(CustomerRepository.class),
                 referenceValidator,
+                mock(OrderLifecycleService.class),
                 passthroughTransactionalOperator());
         CreateOrderRequest request = CreateOrderRequest.builder()
                 .orderDate(LocalDateTime.now())

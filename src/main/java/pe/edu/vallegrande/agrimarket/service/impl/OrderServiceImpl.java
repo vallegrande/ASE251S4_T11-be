@@ -1,6 +1,9 @@
 package pe.edu.vallegrande.agrimarket.service.impl;
 
-import pe.edu.vallegrande.agrimarket.service.*;
+import pe.edu.vallegrande.agrimarket.service.EnumValueParser;
+import pe.edu.vallegrande.agrimarket.service.OrderLifecycleService;
+import pe.edu.vallegrande.agrimarket.service.OrderReferenceValidator;
+import pe.edu.vallegrande.agrimarket.service.OrderService;
 import pe.edu.vallegrande.agrimarket.dto.CreateOrderRequest;
 import pe.edu.vallegrande.agrimarket.dto.OrderItemDTO;
 import pe.edu.vallegrande.agrimarket.dto.OrderWithDetailsDTO;
@@ -14,7 +17,6 @@ import pe.edu.vallegrande.agrimarket.model.sql.OrderStatus;
 import pe.edu.vallegrande.agrimarket.repository.mongo.CustomerRepository;
 import pe.edu.vallegrande.agrimarket.repository.sql.OrderDetailRepository;
 import pe.edu.vallegrande.agrimarket.repository.sql.OrderRepository;
-import pe.edu.vallegrande.agrimarket.repository.sql.PaymentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,27 +28,18 @@ import reactor.core.publisher.Mono;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
 
-    private static final String PAYMENT_STATUS_PAID = "PAID";
     private static final String INVALID_ORDER_STATUS_MESSAGE = "status no es válido para una orden";
-    private static final String INVALID_CURRENT_ORDER_STATUS_MESSAGE = "El pedido tiene un estado desconocido";
-    private static final String INVALID_ORDER_TRANSITION_MESSAGE =
-            "Transición inválida. El pedido debe estar pagado y avanzar: "
-                    + "PAID -> PREPARING -> READY_FOR_PICKUP -> COMPLETED";
-    private static final String UNPAID_ORDER_MESSAGE = "No se puede avanzar un pedido sin pago confirmado";
-    private static final Set<OrderStatus> ALLOWED_TARGET_STATUSES = Set.of(
-            OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP, OrderStatus.COMPLETED);
 
     private final OrderRepository orderRepository;
     private final OrderDetailRepository orderDetailRepository;
-    private final PaymentRepository paymentRepository;
     private final CustomerRepository customerRepository;
     private final OrderReferenceValidator orderReferenceValidator;
+    private final OrderLifecycleService orderLifecycleService;
     private final TransactionalOperator transactionalOperator;
 
     @Override
@@ -109,7 +102,12 @@ public class OrderServiceImpl implements OrderService {
 
     private Mono<OrderWithDetailsDTO> createOrder(CreateOrderRequest req) {
         return validateCreateOrderRequest(req)
-                .then(Mono.defer(() -> saveOrder(buildOrder(req, LocalDateTime.now()), req.getItems())));
+                .then(Mono.defer(() -> persistNewOrder(req)));
+    }
+
+    private Mono<OrderWithDetailsDTO> persistNewOrder(CreateOrderRequest request) {
+        Order order = buildOrder(request, LocalDateTime.now());
+        return saveOrder(order, request.getItems());
     }
 
     private Order buildOrder(CreateOrderRequest req, LocalDateTime now) {
@@ -174,67 +172,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public Mono<OrderWithDetailsDTO> updateStatus(Integer id, StatusUpdateRequest req) {
-        return parseNextStatus(req.status())
-                .flatMap(nextStatus -> findOrderForStatusUpdate(id)
-                        .flatMap(order -> transitionOrderStatus(order, nextStatus)));
-    }
-
-    private Mono<OrderStatus> parseNextStatus(String status) {
-        return Mono.fromCallable(() -> EnumValueParser.parse(
-                        status, OrderStatus.class, "status debe ser uno de: " + List.of(OrderStatus.values())))
-                .flatMap(nextStatus -> ALLOWED_TARGET_STATUSES.contains(nextStatus)
-                        ? Mono.just(nextStatus)
-                        : Mono.error(new ResponseStatusException(
-                                HttpStatus.BAD_REQUEST,
-                                "Solo puedes cambiar el pedido a PREPARING, READY_FOR_PICKUP o COMPLETED")));
-    }
-
-    private Mono<Order> findOrderForStatusUpdate(Integer id) {
-        return orderRepository.findById(id)
-                .switchIfEmpty(Mono.error(
-                        new ResourceNotFoundException("Order no encontrado con id: " + id)));
-    }
-
-    private Mono<OrderWithDetailsDTO> transitionOrderStatus(Order order, OrderStatus nextStatus) {
-        if (nextStatus.name().equals(order.getStatus())) {
-            return findOrderWithDetails(order);
-        }
-        return Mono.fromCallable(() -> EnumValueParser.parse(
-                        order.getStatus(), OrderStatus.class, HttpStatus.CONFLICT,
-                        INVALID_CURRENT_ORDER_STATUS_MESSAGE))
-                .flatMap(currentStatus -> validateStatusTransition(currentStatus, nextStatus))
-                .then(confirmPayment(order))
-                .then(saveOrderWithStatus(order, nextStatus));
-    }
-
-    private Mono<Void> validateStatusTransition(OrderStatus currentStatus, OrderStatus nextStatus) {
-        boolean valid = switch (currentStatus) {
-            case PAID -> nextStatus == OrderStatus.PREPARING;
-            case PREPARING -> nextStatus == OrderStatus.READY_FOR_PICKUP;
-            case READY_FOR_PICKUP -> nextStatus == OrderStatus.COMPLETED;
-            default -> false;
-        };
-        if (!valid) {
-            return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, INVALID_ORDER_TRANSITION_MESSAGE));
-        }
-        return Mono.empty();
-    }
-
-    private Mono<Void> confirmPayment(Order order) {
-        return paymentRepository.existsByOrderIdAndPaymentStatus(order.getOrderId(), PAYMENT_STATUS_PAID)
-                .flatMap(isPaid -> {
-                    if (!isPaid) {
-                        return Mono.error(new ResponseStatusException(
-                                HttpStatus.CONFLICT, UNPAID_ORDER_MESSAGE));
-                    }
-                    return Mono.empty();
-                });
-    }
-
-    private Mono<OrderWithDetailsDTO> saveOrderWithStatus(Order order, OrderStatus nextStatus) {
-        order.setStatus(nextStatus.name());
-        order.setUpdatedAt(LocalDateTime.now());
-        return orderRepository.save(order).flatMap(this::findOrderWithDetails);
+        return orderLifecycleService.updateStatus(id, req);
     }
 
     private Mono<Void> validateCreateOrderRequest(CreateOrderRequest req) {
@@ -273,17 +211,8 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private Mono<Void> validateCustomerExists(String customerId) {
-        Long id;
-        try {
-            id = Long.valueOf(customerId);
-        } catch (NumberFormatException | NullPointerException ex) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "customerId debe ser un número entero válido"));
-        }
-        return customerRepository.existsById(id)
-                .filter(Boolean::booleanValue)
-                .switchIfEmpty(Mono.error(new ResourceNotFoundException("Customer no existe con id: " + customerId)))
-                .then();
+        return orderReferenceValidator.validateNumericReferenceExists(
+                customerId, "customerId", customerRepository::existsById, "Customer no existe con id: ");
     }
 
     private OrderDetail mapToOrderDetail(OrderItemDTO item, Integer orderId) {

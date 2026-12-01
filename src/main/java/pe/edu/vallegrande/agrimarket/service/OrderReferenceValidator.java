@@ -11,6 +11,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -34,6 +35,22 @@ public class OrderReferenceValidator {
             Integer storeId, Collection<String> productIds, String emptyItemsMessage) {
         return validateStoreExists(storeId)
                 .then(validateProductsExist(productIds, emptyItemsMessage));
+    }
+
+    public Mono<Void> validateNumericReferenceExists(
+            String reference, String fieldName, Function<Long, Mono<Boolean>> existsById,
+            String missingMessagePrefix) {
+        Long id;
+        try {
+            id = Long.valueOf(reference);
+        } catch (NumberFormatException | NullPointerException exception) {
+            return Mono.error(new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, fieldName + " debe ser un número entero válido"));
+        }
+        return existsById.apply(id)
+                .filter(Boolean::booleanValue)
+                .switchIfEmpty(Mono.error(new ResourceNotFoundException(missingMessagePrefix + reference)))
+                .then();
     }
 
     public Mono<Void> validateProductsExist(Collection<String> productIds, String emptyItemsMessage) {
