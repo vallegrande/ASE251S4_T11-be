@@ -19,7 +19,14 @@ final class PdfDocumentRenderer {
                     .run();
             return output.toByteArray();
         } catch (Exception exception) {
-            throw new PdfGenerationException("No se pudo generar el documento PDF", exception);
+            throw new PdfGenerationException(describeFailure(exception), exception);
         }
+    }
+
+    private static String describeFailure(Exception exception) {
+        String causeMessage = exception.getMessage();
+        String causeDetails = exception.getClass().getSimpleName()
+                + (causeMessage == null || causeMessage.isBlank() ? "" : ": " + causeMessage);
+        return "No se pudo generar el documento PDF. Causa: " + causeDetails;
     }
 }
